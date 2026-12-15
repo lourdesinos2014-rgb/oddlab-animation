@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import { createHumanCharacter, createRobotCharacter, createPartProp, animateCharacter } from './characters.js';
+import {
+  createHumanCharacter,
+  createRobotCharacter,
+  createBrokenGear,
+  createReplacementGear,
+  animateCharacter
+} from './characters.js';
 import { buildWorkshopStage, EPISODE_SCENES, evaluateEpisodeFrame, getDialogueAtTime } from './scenes.js';
 
 const EPISODE_DURATION = 30.0;
@@ -19,7 +25,7 @@ class OddlabAudioEngine {
       if (!AudioCtx) return false;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.24;
+      this.masterGain.gain.value = 0.25;
       this.masterGain.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
@@ -27,12 +33,12 @@ class OddlabAudioEngine {
     }
     this.enabled = !this.enabled;
     if (this.masterGain) {
-      this.masterGain.gain.setTargetAtTime(this.enabled ? 0.24 : 0.0, this.ctx.currentTime, 0.03);
+      this.masterGain.gain.setTargetAtTime(this.enabled ? 0.25 : 0.0, this.ctx.currentTime, 0.03);
     }
     return this.enabled;
   }
 
-  playTone(freq, duration, type = 'sine', volume = 0.25, slideTo = null) {
+  playTone(freq, duration, type = 'sine', volume = 0.24, slideTo = null) {
     if (!this.enabled || !this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -55,22 +61,25 @@ class OddlabAudioEngine {
   update(time, isPlaying, dialogue) {
     if (!this.enabled || !this.ctx || !isPlaying) return;
 
-    // Música electrónica cinematográfica suave (pulso de 120 BPM -> 0.5s por beat)
     const step = Math.floor(time * 2);
     if (step !== this.lastBeatStep) {
       this.lastBeatStep = step;
       const bassNotes = [65.41, 65.41, 77.78, 87.31, 98.0, 87.31, 77.78, 58.27];
       const note = bassNotes[step % bassNotes.length];
-      this.playTone(note, 0.22, 'sawtooth', 0.12, note * 0.92);
+      this.playTone(note, 0.22, 'sawtooth', 0.11, note * 0.92);
 
       if (step % 2 === 1) {
         this.playTone(523.25 + (step % 4) * 65, 0.08, 'triangle', 0.06);
       }
     }
 
-    // Efectos puntuales en momentos clave del episodio
+    // Sonidos mecánicos durante impresión 3D
+    if (time >= 18.0 && time <= 22.8 && Math.floor(time * 8) !== Math.floor((time - 0.02) * 8)) {
+      this.playTone(190 + (Math.floor(time * 10) % 5) * 35, 0.05, 'square', 0.04);
+    }
+
     if (Math.abs(time - 4.6) < 0.06) {
-      this.playTone(260, 0.45, 'sawtooth', 0.35, 52);
+      this.playTone(250, 0.42, 'sawtooth', 0.32, 54);
     }
     if (Math.abs(time - 14.2) < 0.06) {
       this.playTone(440, 0.18, 'square', 0.14, 880);
@@ -79,14 +88,13 @@ class OddlabAudioEngine {
       this.playTone(392, 0.35, 'triangle', 0.2, 784);
     }
 
-    // Voz sintetizada / blip expresivo al iniciar cada línea de diálogo
     const dlgKey = dialogue ? `${dialogue.start}-${dialogue.speaker}` : '';
     if (dlgKey && dlgKey !== this.lastDialogueKey) {
       this.lastDialogueKey = dlgKey;
       if (dialogue.side === 'human') {
-        this.playTone(210, 0.16, 'triangle', 0.18, 280);
+        this.playTone(205, 0.16, 'triangle', 0.18, 275);
       } else {
-        this.playTone(580, 0.14, 'square', 0.12, 740);
+        this.playTone(590, 0.14, 'square', 0.12, 760);
       }
     } else if (!dlgKey) {
       this.lastDialogueKey = '';
@@ -107,21 +115,22 @@ class OddlabStudioApp {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.25;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x070512);
-    this.scene.fog = new THREE.FogExp2(0x070512, 0.045);
+    this.scene.background = new THREE.Color(0x161b2e);
+    this.scene.fog = new THREE.FogExp2(0x161b2e, 0.022);
 
-    this.camera = new THREE.PerspectiveCamera(44, 9 / 16, 0.1, 60);
-    this.camera.position.set(0.2, 2.1, 5.4);
+    this.camera = new THREE.PerspectiveCamera(45, 9 / 16, 0.1, 60);
+    this.camera.position.set(-0.8, 2.15, 2.4);
 
     this.stage = buildWorkshopStage(this.scene);
     this.human = createHumanCharacter();
     this.robot = createRobotCharacter();
-    this.part = createPartProp();
+    this.brokenGear = createBrokenGear();
+    this.finishedGear = createReplacementGear();
 
-    this.scene.add(this.human.root, this.robot.root, this.part);
+    this.scene.add(this.human.root, this.robot.root, this.brokenGear, this.finishedGear);
 
     this.audio = new OddlabAudioEngine();
     this.currentTime = 0;
@@ -130,9 +139,9 @@ class OddlabStudioApp {
     this.manualCamera = false;
 
     this.editorState = {
-      violet: 2.2,
-      blue: 2.0,
-      green: 2.4,
+      violet: 2.8,
+      blue: 2.6,
+      green: 2.6,
       camX: 0,
       camY: 0,
       camZoom: 1
@@ -262,9 +271,9 @@ class OddlabStudioApp {
 
     btnResetScene.addEventListener('click', () => {
       this.editorState = {
-        violet: 2.2,
-        blue: 2.0,
-        green: 2.4,
+        violet: 2.8,
+        blue: 2.6,
+        green: 2.6,
         camX: 0,
         camY: 0,
         camZoom: 1
@@ -272,9 +281,9 @@ class OddlabStudioApp {
       this.manualCamera = false;
       btnCamMode.textContent = 'CÁM: AUTO';
       btnCamMode.classList.remove('active-toggle');
-      document.getElementById('ctrl-light-violet').value = '2.2';
-      document.getElementById('ctrl-light-blue').value = '2.0';
-      document.getElementById('ctrl-light-green').value = '2.4';
+      document.getElementById('ctrl-light-violet').value = '2.8';
+      document.getElementById('ctrl-light-blue').value = '2.6';
+      document.getElementById('ctrl-light-green').value = '2.6';
       document.getElementById('ctrl-cam-x').value = '0';
       document.getElementById('ctrl-cam-y').value = '0';
       document.getElementById('ctrl-cam-zoom').value = '1';
@@ -298,7 +307,6 @@ class OddlabStudioApp {
       this.audio.playTone(340, 0.14, 'square', 0.12, 660);
     });
 
-    // Exportación vertical 9:16
     document.getElementById('btn-export').addEventListener('click', () => this.startExport9x16());
     document.getElementById('btn-close-modal').addEventListener('click', () => {
       document.getElementById('export-modal').classList.add('hidden');
@@ -308,15 +316,18 @@ class OddlabStudioApp {
   applyStateAtTime(t) {
     const clamped = Math.max(0, Math.min(EPISODE_DURATION, t));
 
-    // Luces editables
     this.stage.lights.violet.intensity = this.editorState.violet;
     this.stage.lights.blue.intensity = this.editorState.blue;
     this.stage.lights.green.intensity = this.editorState.green;
 
-    // Evaluar escena y personajes
-    const { activeScene, humanState, robotState } = evaluateEpisodeFrame(
+    const { activeScene, humanState, robotState, camPosOverride, camLookOverride } = evaluateEpisodeFrame(
       clamped,
-      { human: this.human, robot: this.robot, part: this.part },
+      {
+        human: this.human,
+        robot: this.robot,
+        brokenGear: this.brokenGear,
+        finishedGear: this.finishedGear
+      },
       this.stage,
       this.triggers
     );
@@ -324,29 +335,29 @@ class OddlabStudioApp {
     animateCharacter(this.human, clamped, humanState);
     animateCharacter(this.robot, clamped, robotState);
 
-    // Cámara cinematográfica o libre
     const camCfg = activeScene.camera;
+    const basePos = camPosOverride || camCfg.pos;
+    const baseLook = camLookOverride || camCfg.lookAt;
     const zoom = this.editorState.camZoom || 1;
     const shakeX = Math.sin(clamped * 37) * camCfg.shake;
     const shakeY = Math.cos(clamped * 43) * camCfg.shake;
 
     if (this.manualCamera) {
       this.camera.position.set(
-        camCfg.pos[0] + this.editorState.camX + shakeX,
-        camCfg.pos[1] + this.editorState.camY + shakeY,
-        camCfg.pos[2] / zoom
+        basePos[0] + this.editorState.camX + shakeX,
+        basePos[1] + this.editorState.camY + shakeY,
+        basePos[2] / zoom
       );
     } else {
       const targetPos = new THREE.Vector3(
-        camCfg.pos[0] + shakeX,
-        camCfg.pos[1] + shakeY,
-        camCfg.pos[2] / zoom
+        basePos[0] + shakeX,
+        basePos[1] + shakeY,
+        basePos[2] / zoom
       );
-      this.camera.position.lerp(targetPos, 0.18);
+      this.camera.position.lerp(targetPos, 0.22);
     }
-    this.camera.lookAt(camCfg.lookAt[0], camCfg.lookAt[1], camCfg.lookAt[2]);
+    this.camera.lookAt(baseLook[0], baseLook[1], baseLook[2]);
 
-    // Subtítulos
     const dlg = getDialogueAtTime(clamped);
     const subLayer = document.getElementById('subtitle-layer');
     const subSpeaker = document.getElementById('subtitle-speaker');
@@ -361,7 +372,6 @@ class OddlabStudioApp {
       subLayer.classList.remove('active');
     }
 
-    // HUD y barra de tiempo
     const sceneIdx = EPISODE_SCENES.findIndex((s) => s.id === activeScene.id);
     document.getElementById('hud-scene-badge').textContent = `ESCENA ${sceneIdx + 1}/${EPISODE_SCENES.length}`;
     document.getElementById('hud-time').textContent = `${clamped.toFixed(1)}s / 30.0s`;
@@ -388,7 +398,7 @@ class OddlabStudioApp {
 
     if (typeof this.canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
       statusEl.textContent =
-        'Este navegador en iPhone no soporta MediaRecorder sobre canvas. Podés grabar la pantalla desde el Centro de Control de iOS.';
+        'Este navegador en iPhone no soporta MediaRecorder sobre canvas. Usá la grabación de pantalla nativa de iOS.';
       return;
     }
 
@@ -443,7 +453,6 @@ class OddlabStudioApp {
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
     this.lastFrameTime = now;
 
-    // Decaimiento suave de impulsos manuales
     this.triggers.humanJump = Math.max(0, this.triggers.humanJump - dt * 1.4);
     this.triggers.humanGesture = Math.max(0, this.triggers.humanGesture - dt * 1.3);
     this.triggers.robotJump = Math.max(0, this.triggers.robotJump - dt * 1.4);
