@@ -1,1 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090714" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ODDLAB ANIMATION STUDIO — La Pieza Imposible</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-title">ODDLAB® STUDIO</span>
+        <span class="brand-episode">EP.01 · LA PIEZA IMPOSIBLE (30s)</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-audio" class="btn btn-ghost" type="button" title="Activar/Silenciar Audio">SFX: OFF</button>
+        <button id="btn-export" class="btn btn-accent" type="button" title="Exportar video 9:16">EXPORT 9:16</button>
+      </div>
+    </header>
 
+    <main class="stage-area">
+      <div id="viewport-frame" class="viewport-frame">
+        <canvas id="render-canvas"></canvas>
+        <div id="subtitle-layer" class="subtitle-layer" aria-live="polite">
+          <div id="subtitle-speaker" class="subtitle-speaker"></div>
+          <div id="subtitle-text" class="subtitle-text"></div>
+        </div>
+        <div id="hud-overlay" class="hud-overlay">
+          <span id="hud-scene-badge" class="hud-badge">ESCENA 1/7</span>
+          <span id="hud-time" class="hud-badge">00.0s / 30.0s</span>
+        </div>
+      </div>
+    </main>
+
+    <section class="timeline-panel">
+      <div class="transport-row">
+        <button id="btn-play" class="btn btn-primary" type="button">▶ PLAY</button>
+        <button id="btn-stop" class="btn btn-ghost" type="button">⏹ STOP</button>
+        <button id="btn-cam-mode" class="btn btn-ghost" type="button">CÁM: AUTO</button>
+        <button id="btn-editor-toggle" class="btn btn-ghost" type="button">EDITOR 3D</button>
+      </div>
+
+      <div class="scrubber-row">
+        <input id="timeline-slider" type="range" min="0" max="30" step="0.05" value="0" />
+      </div>
+
+      <div id="scene-strip" class="scene-strip" role="tablist" aria-label="Escenas del episodio"></div>
+
+      <div id="scene-editor" class="scene-editor hidden">
+        <div class="editor-header">
+          <span>EDITOR DE ESCENA &amp; ILUMINACIÓN</span>
+          <button id="btn-reset-scene" class="btn btn-tiny" type="button">RESET</button>
+        </div>
+        <div class="editor-grid">
+          <label class="field">
+            <span>Luz Violeta</span>
+            <input id="ctrl-light-violet" type="range" min="0" max="4" step="0.1" value="2.2" />
+          </label>
+          <label class="field">
+            <span>Luz Azul</span>
+            <input id="ctrl-light-blue" type="range" min="0" max="4" step="0.1" value="2.0" />
+          </label>
+          <label class="field">
+            <span>Luz Verde</span>
+            <input id="ctrl-light-green" type="range" min="0" max="4" step="0.1" value="2.4" />
+          </label>
+          <label class="field">
+            <span>Cámara Offset X</span>
+            <input id="ctrl-cam-x" type="range" min="-3" max="3" step="0.1" value="0" />
+          </label>
+          <label class="field">
+            <span>Cámara Offset Y</span>
+            <input id="ctrl-cam-y" type="range" min="-1.5" max="2.5" step="0.1" value="0" />
+          </label>
+          <label class="field">
+            <span>Zoom Cámara</span>
+            <input id="ctrl-cam-zoom" type="range" min="0.6" max="1.6" step="0.05" value="1" />
+          </label>
+        </div>
+        <div class="editor-actions">
+          <button id="btn-trigger-jump" class="btn btn-tiny" type="button">SALTAR HUMANO</button>
+          <button id="btn-trigger-gesture" class="btn btn-tiny" type="button">GESTICULAR ROBOT</button>
+          <button id="btn-trigger-grab" class="btn btn-tiny" type="button">AGARRAR PIEZA</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="export-modal" class="modal hidden">
+      <div class="modal-card">
+        <h3>EXPORTAR VIDEO VERTICAL 9:16</h3>
+        <p id="export-status">Preparando captura de 30 segundos en 9:16...</p>
+        <div class="progress-track">
+          <div id="export-progress" class="progress-fill"></div>
+        </div>
+        <div id="export-download-area" class="export-download-area hidden">
+          <a id="export-download-link" class="btn btn-primary" download="ODDLAB_Ep01_La_Pieza_Imposible_9x16.webm">DESCARGAR VIDEO</a>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-close-modal" class="btn btn-ghost" type="button">CERRAR</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
